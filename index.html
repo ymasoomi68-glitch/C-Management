@@ -509,6 +509,16 @@ window.CMStore = (function(){
     .gc-legend i { width: 12px; height: 12px; border-radius: 3px; display: inline-block; }
     .gc-legend b { margin-inline-start: auto; padding-inline-start: 12px; }
     .gc-box svg.gc-bar { width: 100%; height: auto; display: block; direction: ltr; }
+    /* [grouping] کارت‌های گروه‌بندی */
+    .grp-form { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+    .grp-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 12px; }
+    .grp-card { border: 1px solid var(--border); border-radius: 12px; background: var(--card); padding: 12px 14px; box-shadow: 0 1px 3px rgba(0,0,0,.05); }
+    .grp-title { font-weight: 700; font-size: 15px; margin-bottom: 8px; color: var(--primary); }
+    .grp-title small { color: var(--text-muted); font-weight: 600; font-size: 12px; }
+    .grp-list { list-style: none; margin: 0; padding: 0; font-size: 13px; }
+    .grp-list li { display: flex; justify-content: space-between; gap: 8px; padding: 5px 0; border-bottom: 1px dashed var(--border); }
+    .grp-avg { margin-top: 8px; font-weight: 700; font-size: 13px; color: var(--primary-dark); background: var(--bg); border-radius: 8px; padding: 6px 8px; text-align: center; }
+    @media (max-width: 600px) { .grp-grid { grid-template-columns: 1fr; } }
     .grade-summary { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 10px; }
     .gs-chip {
         background: var(--card); border: 1px solid var(--border);
@@ -2053,6 +2063,7 @@ window.CMStore = (function(){
                 <button class="report-tab" data-tab="ranking">🏆 رتبه‌بندی</button>
                 <button class="report-tab" data-tab="compare">⚖️ مقایسه</button>
                 <button class="report-tab" data-tab="class-summary">📊 خلاصهٔ کلاس</button>
+                <button class="report-tab" data-tab="grouping">🪄 گروه‌بندی پیشنهادی</button><!-- [grouping] -->
             </div>
 
             <div id="reportContent">
@@ -2268,7 +2279,7 @@ window.CMStore = (function(){
             </div>
 
             <div style="text-align:center;color:var(--text-muted);font-size:12px;margin-top:20px;padding:16px;border-top:1px dashed var(--border);">
-                📚 کلاس‌یار - نسخهٔ <span id="appVersionLabel">۴.۶.۲۲</span><br>
+                📚 کلاس‌یار - نسخهٔ <span id="appVersionLabel">۴.۶.۲۳</span><br>
                 🎨 طراح: یوسف معصومی
             </div>
         </div>
@@ -3770,7 +3781,7 @@ function applyDemoReportLocks() {
     var css = document.createElement('style');
     css.id = 'demo-report-locks';
     css.textContent =
-        '#pvPrint, #pvImage, #btnPrintStudentReport, #btnReportPrintAll, #btnReportDownloadAll, #btnReportDownloadImages, #btnGcPrint, #btnGcImage { display: none !important; }   /* [report-images][chart-modal] */' +
+        '#pvPrint, #pvImage, #btnPrintStudentReport, #btnReportPrintAll, #btnReportDownloadAll, #btnReportDownloadImages, #btnGcPrint, #btnGcImage, #btnPrintGroups { display: none !important; }   /* [report-images][chart-modal] */' +
         '#pvViewer .pv-actions { display: none !important; }' +
         '#printViewer .pv-actions { display: none !important; }';
     if (!document.getElementById('demo-report-locks')) {
@@ -7531,6 +7542,7 @@ function applyDemoReportLocks() {
         else if (currentReportTab === 'ranking') renderRanking(cls);
         else if (currentReportTab === 'compare') renderCompare(cls);
         else if (currentReportTab === 'daily') renderDailyReport(cls);
+        else if (currentReportTab === 'grouping') renderGrouping(cls);   // [grouping]
     }
 
     // ===== تب ۱: کارنامهٔ دانش‌آموز =====
@@ -7755,6 +7767,82 @@ function applyDemoReportLocks() {
 
     function pctCell(v) { return v === null ? '—' : toPersianNum(Math.round(v)) + '٪'; }
     // ===== تب ۳: رتبه‌بندی =====
+    // ===== [grouping] تب گروه‌بندی پیشنهادی (ترکیبی/ناهمگن، توزیع مارپیچ) =====
+    var groupingState = null;   // { cls: نام کلاس, n: تعداد گروه, groups: [...] } تا با عوض‌شدن تب، نتیجه از بین نرود
+    var groupingCount = 3;
+
+    // توزیع مارپیچ: رفت (۱..N) و برگشت (N..۱) پشت‌سرهم؛ تعداد دانش‌آموز لازم نیست بر N بخش‌پذیر باشد
+    function snakeDistribute(items, n) {
+        var groups = [];
+        for (var g = 0; g < n; g++) groups.push([]);
+        items.forEach(function(it, i) {
+            var round = Math.floor(i / n), pos = i % n;
+            groups[round % 2 === 0 ? pos : n - 1 - pos].push(it);
+        });
+        return groups;
+    }
+    function groupAvg(group) {
+        if (!group.length) return 0;
+        var sum = 0; group.forEach(function(r) { sum += r.score; });
+        return Math.round(sum / group.length * 10) / 10;
+    }
+    function createGroups(cls, n) {
+        var ranked = rankStudents(cls);   // از بیشترین امتیاز به کمترین (همان فرمول رتبه‌بندی)
+        return snakeDistribute(ranked, n);
+    }
+    function groupingCardsHtml(groups, forPrint) {
+        var cardStyle = forPrint ? 'border:1.5px solid #94a3b8;border-radius:12px;background:#f1f5f9;padding:10px 14px;break-inside:avoid;page-break-inside:avoid;' : '';
+        return groups.map(function(g, i) {
+            var rows = g.map(function(r, k) {
+                return '<li' + (forPrint ? ' style="padding:3px 0;border-bottom:1px dashed #cbd5e1;"' : '') + '><span>' + toPersianNum(k + 1) + '. ' + escapeHtml(((r.student.family || '') + ' ' + (r.student.name || '')).trim()) + '</span><b>(' + toPersianNum(r.score) + ')</b></li>';
+            }).join('');
+            return '<div class="grp-card"' + (forPrint ? ' style="' + cardStyle + '"' : '') + '><div class="grp-title"' + (forPrint ? ' style="font-weight:bold;font-size:13pt;margin-bottom:6px;"' : '') + '>👥 گروه ' + toPersianNum(i + 1) +
+                ' <small>(' + toPersianNum(g.length) + ' نفر)</small></div><ul class="grp-list"' + (forPrint ? ' style="list-style:none;margin:0;padding:0;font-size:11pt;"' : '') + '>' + rows + '</ul>' +
+                '<div class="grp-avg"' + (forPrint ? ' style="margin-top:8px;font-weight:bold;"' : '') + '>میانگین گروه: ' + toPersianNum(groupAvg(g)) + '٪</div></div>';
+        }).join('');
+    }
+    function renderGrouping(cls) {
+        var content = document.getElementById('reportContent');
+        if (!(cls.students || []).length) {
+            content.innerHTML = '<div class="card"><div class="report-empty">این کلاس دانش‌آموزی ندارد</div></div>';
+            return;
+        }
+        var has = groupingState && groupingState.cls === cls.className;
+        var html = '<div class="report-section"><div class="report-section-title">🪄 گروه‌بندی پیشنهادی (ترکیبی)</div>' +
+            '<p style="font-size:12px;color:var(--text-muted);margin-bottom:10px;">دانش‌آموزان بر اساس امتیاز کلی (نمرات ۵۰٪ + حضور ۲۰٪ + رفتار ۱۵٪ + تکالیف ۱۵٪) به روش مارپیچ توزیع می‌شوند تا میانگین گروه‌ها تقریباً برابر و هر گروه ترکیبی از سطوح مختلف باشد.</p>' +
+            '<div class="grp-form"><label class="form-label" style="margin:0;">تعداد گروه‌ها:</label>' +
+            '<input type="number" id="groupCountInput" min="2" max="10" value="' + groupingCount + '" class="form-input" style="max-width:100px; display:inline-block;">' +
+            '<button class="btn btn-primary btn-sm" id="btnCreateGroups">🪄 ایجاد گروه‌بندی</button>' +
+            '<button class="btn btn-primary btn-sm" id="btnPrintGroups" style="' + (has ? '' : 'display:none;') + '">🖨️ چاپ گروه‌بندی</button></div>' +
+            '<div id="groupsContainer" style="margin-top: 20px;"></div></div>';
+        content.innerHTML = html;
+        var box = document.getElementById('groupsContainer');
+        if (has) box.innerHTML = '<div class="grp-grid">' + groupingCardsHtml(groupingState.groups, false) + '</div>';
+        document.getElementById('btnCreateGroups').addEventListener('click', function() {
+            var n = parseInt(document.getElementById('groupCountInput').value, 10);
+            if (!(n >= 2 && n <= 10)) { alert('❌ تعداد گروه‌ها باید بین ۲ تا ۱۰ باشد.'); return; }
+            if (n > cls.students.length) { alert('❌ تعداد گروه‌ها نمی‌تواند از تعداد دانش‌آموزان (' + toPersianNum(cls.students.length) + ') بیشتر باشد.'); return; }
+            groupingCount = n;
+            groupingState = { cls: cls.className, n: n, groups: createGroups(cls, n) };
+            box.innerHTML = '<div class="grp-grid">' + groupingCardsHtml(groupingState.groups, false) + '</div>';
+            document.getElementById('btnPrintGroups').style.display = '';
+        });
+        document.getElementById('btnPrintGroups').addEventListener('click', function() {
+            if (!groupingState || groupingState.cls !== cls.className) return;
+            var st = groupingState;
+            var html = '<html><head><meta charset="UTF-8"><title>گروه‌بندی ' + escapeHtml(cls.className) + '</title><style>' +
+                '@page { size: A4 portrait; margin: 0.8cm 1cm 0.3cm 1cm; } * { -webkit-print-color-adjust: exact; print-color-adjust: exact; } ' +
+                'body { font-family: "Vazirmatn","B Nazanin",Tahoma,sans-serif; direction: rtl; margin: 0; } ' +
+                '.h { text-align: center; font-weight: bold; font-size: 15pt; border-bottom: 1.5px solid #000; padding: 4px 0 6px; margin-bottom: 6px; } ' +
+                '.sub { text-align: center; font-size: 11pt; margin-bottom: 10px; } .g { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; } ' +
+                '.g li { display: flex; justify-content: space-between; }</style></head><body>' +
+                '<div class="h">گروه‌بندی پیشنهادی کلاس ' + escapeHtml(cls.className) + '</div>' + yearLine() +
+                '<div class="sub">تعداد گروه‌ها: ' + toPersianNum(st.n) + ' • تعداد دانش‌آموزان: ' + toPersianNum(cls.students.length) + '</div>' +
+                '<div class="g">' + groupingCardsHtml(st.groups, true) + '</div></body></html>';
+            openPrintWindow(html, { imageName: 'گروه‌بندی ' + cls.className });
+        });
+    }
+
     function renderRanking(cls) {
         var content = document.getElementById('reportContent');
         var students = cls.students || [];
@@ -9072,7 +9160,7 @@ function applyDemoReportLocks() {
     /* ═══════════════════════════════════════════════════
        🔄 به‌روزرسانی از GitHub
        ═══════════════════════════════════════════════════ */
-    var APP_VERSION = '4.6.22';
+    var APP_VERSION = '4.6.23';
     var realLS = window.CMStore;   // [fix-11] UPD_KEY حذف شد (بدون استفاده)
     var pendingUpdate = null;
 
