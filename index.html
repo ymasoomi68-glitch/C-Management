@@ -2279,7 +2279,7 @@ window.CMStore = (function(){
             </div>
 
             <div style="text-align:center;color:var(--text-muted);font-size:12px;margin-top:20px;padding:16px;border-top:1px dashed var(--border);">
-                📚 کلاس‌یار - نسخهٔ <span id="appVersionLabel">۴.۶.۲۳</span><br>
+                📚 کلاس‌یار - نسخهٔ <span id="appVersionLabel">۴.۶.۲۴</span><br>
                 🎨 طراح: یوسف معصومی
             </div>
         </div>
@@ -7484,35 +7484,48 @@ function applyDemoReportLocks() {
 
     // ===== محاسبهٔ امتیاز کل دانش‌آموز (برای رتبه‌بندی) =====
     // هر بخش یک درصد ۰ تا ۱۰۰ می‌شود (یا null اگر داده‌ای ثبت نشده)؛ امتیاز کل میانگین وزنی بخش‌های دارای داده است
-    var SCORE_WEIGHTS = { grades: 50, attendance: 20, behavior: 15, homework: 15 };
+    // [scoring-v2] امتیازدهی جدید: امتیاز درسی = ۷۰٪ نمرات + ۳۰٪ تکالیف (میانگین درصدی)؛ امتیاز کلی = درسی + تعدیل (غیبت غیرموجه و رفتار)
+    var SCORE_WEIGHTS = { grades: 70, homework: 30 };
+    var SCORE_ADJ = { absentU: -0.5, negative: -0.5, positive: 0.5 };
     function calcComponents(stats) {
         var c = { grades: null, attendance: null, behavior: null, homework: null };
         var subs = Object.keys(stats.grades).filter(function(k) { return stats.grades[k].levels.length > 0; });
         if (subs.length) {
             var sum = 0;
             subs.forEach(function(k) { sum += stats.grades[k].avgLevel; });
-            c.grades = ((4 - sum / subs.length) / 3) * 100; // سطح ۱ = ۱۰۰٪ ، سطح ۴ = ۰٪
+            c.grades = 100 - (sum / subs.length - 1) * 25; // سطح ۱ = ۱۰۰٪ ، ۲ = ۷۵٪ ، ۳ = ۵۰٪ ، ۴ = ۲۵٪ (۲۰/۱۵/۱۰/۵ از ۲۰)
         }
-        var a = stats.attendance, den = a.present + a.late + a.absentU; // غیبت موجه در محاسبه نمی‌آید
+        var a = stats.attendance, den = a.present + a.late + a.absentU; // فقط برای نمایش؛ در امتیاز درسی نیست
         if (den > 0) c.attendance = ((a.present + 0.5 * a.late) / den) * 100;
         var b = stats.behavior;
-        if (b.positive + b.negative > 0) c.behavior = (b.positive / (b.positive + b.negative)) * 100;
-        var h = stats.homework;
-        if (h.total > 0) c.homework = ((h.done + 0.5 * h.partial) / h.total) * 100;
+        if (b.positive + b.negative > 0) c.behavior = (b.positive / (b.positive + b.negative)) * 100; // فقط برای نمایش
+        var h = stats.homework, rec = h.done + h.partial + h.notdone; // تکلیف بدون وضعیت ثبت‌شده حساب نمی‌شود
+        if (rec > 0) c.homework = ((h.done + 0.5 * h.partial) / rec) * 100; // انجام ۱۰ / ناقص ۵ / انجام نداده ۰ (از ۱۰)
         return c;
     }
-    function calcStudentScore(stats) {
-        var c = calcComponents(stats), tw = 0, sum = 0;
+    function calcAcademic(c) {
+        var tw = 0, sum = 0;
         Object.keys(SCORE_WEIGHTS).forEach(function(k) {
             if (c[k] !== null) { tw += SCORE_WEIGHTS[k]; sum += c[k] * SCORE_WEIGHTS[k]; }
         });
-        return tw > 0 ? Math.round(sum / tw * 10) / 10 : 0;
+        return tw > 0 ? sum / tw : null;
+    }
+    function calcAdjust(stats) {
+        return SCORE_ADJ.absentU * stats.attendance.absentU + SCORE_ADJ.negative * stats.behavior.negative + SCORE_ADJ.positive * stats.behavior.positive;
+    }
+    function calcStudentScore(stats) {
+        var ac = calcAcademic(calcComponents(stats));
+        return ac === null ? 0 : Math.round((ac + calcAdjust(stats)) * 10) / 10;
     }
     // رتبهٔ برابر برای امتیاز برابر و رتبه‌های پیوسته (۱، ۱، ۲، ۲، ۲، ۳ ...)؛ بین مساوی‌ها ترتیب الفبایی لیست حفظ می‌شود
     function rankStudents(cls) {
         var ranked = (cls.students || []).map(function(s) {
             var stats = calcStudentStats(cls, s);
-            return { student: s, stats: stats, comp: calcComponents(stats), score: calcStudentScore(stats) };
+            var comp = calcComponents(stats), ac = calcAcademic(comp);
+            var adj = ac === null ? 0 : calcAdjust(stats);   // [scoring-v2]
+            return { student: s, stats: stats, comp: comp, noData: ac === null,
+                     academic: ac === null ? 0 : Math.round(ac * 10) / 10, adjust: adj,
+                     score: ac === null ? 0 : Math.round((ac + adj) * 10) / 10 };
         });
         ranked.sort(function(x, y) { return y.score - x.score; });
         ranked.forEach(function(r, i) { r.rank = i === 0 ? 1 : (ranked[i - 1].score === r.score ? ranked[i - 1].rank : ranked[i - 1].rank + 1); });
@@ -7783,18 +7796,18 @@ function applyDemoReportLocks() {
     }
     function groupAvg(group) {
         if (!group.length) return 0;
-        var sum = 0; group.forEach(function(r) { sum += r.score; });
+        var sum = 0; group.forEach(function(r) { sum += r.academic; });   // [scoring-v2] گروه‌بندی بر اساس امتیاز درسی
         return Math.round(sum / group.length * 10) / 10;
     }
     function createGroups(cls, n) {
-        var ranked = rankStudents(cls);   // از بیشترین امتیاز به کمترین (همان فرمول رتبه‌بندی)
+        var ranked = rankStudents(cls).slice().sort(function(x, y) { return y.academic - x.academic; });   // [scoring-v2] بر اساس امتیاز درسی
         return snakeDistribute(ranked, n);
     }
     function groupingCardsHtml(groups, forPrint) {
         var cardStyle = forPrint ? 'border:1.5px solid #94a3b8;border-radius:12px;background:#f1f5f9;padding:10px 14px;break-inside:avoid;page-break-inside:avoid;' : '';
         return groups.map(function(g, i) {
             var rows = g.map(function(r, k) {
-                return '<li' + (forPrint ? ' style="padding:3px 0;border-bottom:1px dashed #cbd5e1;"' : '') + '><span>' + toPersianNum(k + 1) + '. ' + escapeHtml(((r.student.family || '') + ' ' + (r.student.name || '')).trim()) + '</span><b>(' + toPersianNum(r.score) + ')</b></li>';
+                return '<li' + (forPrint ? ' style="padding:3px 0;border-bottom:1px dashed #cbd5e1;"' : '') + '><span>' + toPersianNum(k + 1) + '. ' + escapeHtml(((r.student.family || '') + ' ' + (r.student.name || '')).trim()) + '</span><b>(' + toPersianNum(r.academic) + ')</b></li>';
             }).join('');
             return '<div class="grp-card"' + (forPrint ? ' style="' + cardStyle + '"' : '') + '><div class="grp-title"' + (forPrint ? ' style="font-weight:bold;font-size:13pt;margin-bottom:6px;"' : '') + '>👥 گروه ' + toPersianNum(i + 1) +
                 ' <small>(' + toPersianNum(g.length) + ' نفر)</small></div><ul class="grp-list"' + (forPrint ? ' style="list-style:none;margin:0;padding:0;font-size:11pt;"' : '') + '>' + rows + '</ul>' +
@@ -7809,7 +7822,7 @@ function applyDemoReportLocks() {
         }
         var has = groupingState && groupingState.cls === cls.className;
         var html = '<div class="report-section"><div class="report-section-title">🪄 گروه‌بندی پیشنهادی (ترکیبی)</div>' +
-            '<p style="font-size:12px;color:var(--text-muted);margin-bottom:10px;">دانش‌آموزان بر اساس امتیاز کلی (نمرات ۵۰٪ + حضور ۲۰٪ + رفتار ۱۵٪ + تکالیف ۱۵٪) به روش مارپیچ توزیع می‌شوند تا میانگین گروه‌ها تقریباً برابر و هر گروه ترکیبی از سطوح مختلف باشد.</p>' +
+            '<p style="font-size:12px;color:var(--text-muted);margin-bottom:10px;">دانش‌آموزان بر اساس امتیاز درسی (نمرات ۷۰٪ + تکالیف ۳۰٪) به روش مارپیچ توزیع می‌شوند تا میانگین گروه‌ها تقریباً برابر و هر گروه ترکیبی از سطوح مختلف باشد.</p>' +
             '<div class="grp-form"><label class="form-label" style="margin:0;">تعداد گروه‌ها:</label>' +
             '<input type="number" id="groupCountInput" min="2" max="10" value="' + groupingCount + '" class="form-input" style="max-width:100px; display:inline-block;">' +
             '<button class="btn btn-primary btn-sm" id="btnCreateGroups">🪄 ایجاد گروه‌بندی</button>' +
@@ -7857,7 +7870,7 @@ function applyDemoReportLocks() {
         var html = '<div class="report-section">';
         html += '<div class="report-section-title">🏆 رتبه‌بندی کلاس بر اساس امتیاز کلی</div>';
         html += '<p style="font-size:12px;color:var(--text-muted);margin-bottom:10px;">';
-        html += 'امتیاز از ۱۰۰: نمرات ۵۰٪ + حضور ۲۰٪ + رفتار ۱۵٪ + تکالیف ۱۵٪ (بخشی که داده‌ای ندارد حساب نمی‌شود؛ غیبت موجه کسر نمی‌شود)';
+        html += 'امتیاز کلی = امتیاز درسی (نمرات ۷۰٪ + تکالیف ۳۰٪) + تعدیل: هر غیبت غیرموجه ۰٫۵− ، هر رفتار منفی ۰٫۵− ، هر رفتار مثبت ۰٫۵+ (تأخیر و غیبت موجه اثری ندارند؛ سقف ۱۰۰ ندارد)';
         html += '</p>';
         html += '<table class="report-mini-table rank-table"><thead><tr>';
         html += '<th style="width:60px;">رتبه</th>';
@@ -7930,7 +7943,7 @@ function applyDemoReportLocks() {
         html += '<div style="font-size:32px;">🥇</div>';
         html += '<div class="compare-card-title" style="color:#5a3d00;font-weight:bold;">رتبهٔ اول کلاس</div>';
         html += '<div class="compare-card-value" style="color:#5a3d00;font-size:16px;">' + (topList.length ? namesOf(topList) : '—') + '</div>';
-        html += '<div style="font-size:13px;margin-top:6px;">امتیاز: ' + (topList.length ? toPersianNum(topList[0].score) + ' از ۱۰۰' : '—') + '</div>';
+        html += '<div style="font-size:13px;margin-top:6px;">امتیاز: ' + (topList.length ? toPersianNum(topList[0].score) + ' (امتیاز کلی)' : '—') + '</div>';
         html += '</div>';
 
         if (best.grades.length) {
@@ -9160,7 +9173,7 @@ function applyDemoReportLocks() {
     /* ═══════════════════════════════════════════════════
        🔄 به‌روزرسانی از GitHub
        ═══════════════════════════════════════════════════ */
-    var APP_VERSION = '4.6.23';
+    var APP_VERSION = '4.6.24';
     var realLS = window.CMStore;   // [fix-11] UPD_KEY حذف شد (بدون استفاده)
     var pendingUpdate = null;
 

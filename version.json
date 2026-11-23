@@ -1,8 +1,8 @@
 {
   "app": "cmc-class-manager",
-  "version": "4.6.23",
+  "version": "4.6.24",
   "notes": [
-    "Add mixed ability grouping feature to reports"
+    "به‌روزرسانی منطق امتیازدهی و مستندات"
   ],
   "files": [
     "index.html",
@@ -24,8 +24,8 @@
     "fonts/vazirmatn-fd-digits.woff2"
   ],
   "sha256": {
-    "index.html": "aa36685d8f0f1587e2bc8906536e6ec0fe39dc286edc53967ce1a9737e21104a",
-    "sw.js": "3a7dc8789b076a34bfae17625a1c615a3abece7dc8e8c5131b99bbb8162f6ef6",
+    "index.html": "d1230ca5c87127e4228ab49aa0f56ac63ec7c29b1189fb33fbc06aab7ecdc1d3",
+    "sw.js": "618c1de18c26592d2193857256631fdaf278ea8661857a8120e6ef39bec65e90",
     "manifest.json": "be4657fcb248f44a0e8768646cfc5633a32e60f5b15a44b9519ee20a31b4e829",
     "icon-192.png": "3f64317aeee7b9ef82f534529ecea3a70b0f722bcf5d1c702805e5c070617953",
     "icon-512.png": "5ecb36a9a9ed9098b9110eb7a51b336e7ef5883931c942d60791847dafa49eb9",
