@@ -2279,7 +2279,7 @@ window.CMStore = (function(){
             </div>
 
             <div style="text-align:center;color:var(--text-muted);font-size:12px;margin-top:20px;padding:16px;border-top:1px dashed var(--border);">
-                📚 کلاس‌یار - نسخهٔ <span id="appVersionLabel">۴.۶.۲۵</span><br>
+                📚 کلاس‌یار - نسخهٔ <span id="appVersionLabel">۴.۶.۲۶</span><br>
                 🎨 طراح: یوسف معصومی
             </div>
         </div>
@@ -7876,10 +7876,11 @@ function applyDemoReportLocks() {
         html += '<th style="width:60px;">رتبه</th>';
         html += '<th>نام و نام خانوادگی</th>';
         html += '<th style="text-align:center;">امتیاز</th>';
+        // [rank-cols] ترتیب ستون‌ها: نمرات، تکالیف، غیبت غیرموجه، رفتار
         html += '<th style="text-align:center;">نمرات</th>';
-        html += '<th style="text-align:center;">حضور</th>';
-        html += '<th style="text-align:center;">رفتار (مثبت / منفی)</th>';
         html += '<th style="text-align:center;">تکالیف</th>';
+        html += '<th style="text-align:center;">غیبت غیرموجه</th>';
+        html += '<th style="text-align:center;">رفتار (مثبت / منفی)</th>';
         html += '</tr></thead><tbody>';
 
         ranked.forEach(function(r, i) {
@@ -7891,9 +7892,9 @@ function applyDemoReportLocks() {
             html += '<td class="rk-name"><strong>' + escapeHtml((r.student.family || '') + ' ' + (r.student.name || '')) + '</strong></td>';
             html += '<td class="rk-score" data-l="امتیاز" style="text-align:center;font-weight:bold;color:var(--primary-dark);">' + toPersianNum(r.score) + '</td>';
             html += '<td data-l="نمرات" style="text-align:center;">' + pctCell(r.comp.grades) + '</td>';
-            html += '<td data-l="حضور" style="text-align:center;">' + pctCell(r.comp.attendance) + '</td>';
-            html += '<td data-l="رفتار (مثبت / منفی)" style="text-align:center;font-weight:bold;"><span><span style="color:#10b981;">' + toPersianNum(r.stats.behavior.positive) + '</span> / <span style="color:#ef4444;">' + toPersianNum(r.stats.behavior.negative) + '</span></span></td>';
             html += '<td data-l="تکالیف" style="text-align:center;">' + pctCell(r.comp.homework) + '</td>';
+            html += '<td data-l="غیبت غیرموجه" style="text-align:center;font-weight:bold;' + (r.stats.attendance.absentU > 0 ? 'color:#ef4444;' : '') + '">' + toPersianNum(r.stats.attendance.absentU) + '</td>';
+            html += '<td data-l="رفتار (مثبت / منفی)" style="text-align:center;font-weight:bold;"><span><span style="color:#10b981;">' + toPersianNum(r.stats.behavior.positive) + '</span> / <span style="color:#ef4444;">' + toPersianNum(r.stats.behavior.negative) + '</span></span></td>';
             html += '</tr>';
         });
         html += '</tbody></table></div>';
@@ -9173,7 +9174,7 @@ function applyDemoReportLocks() {
     /* ═══════════════════════════════════════════════════
        🔄 به‌روزرسانی از GitHub
        ═══════════════════════════════════════════════════ */
-    var APP_VERSION = '4.6.25';
+    var APP_VERSION = '4.6.26';
     var realLS = window.CMStore;   // [fix-11] UPD_KEY حذف شد (بدون استفاده)
     var pendingUpdate = null;
 
