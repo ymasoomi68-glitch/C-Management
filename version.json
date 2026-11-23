@@ -1,6 +1,6 @@
 {
   "app": "cmc-class-manager",
-  "version": "4.6.24",
+  "version": "4.6.25",
   "notes": [
     "به‌روزرسانی منطق امتیازدهی و مستندات"
   ],
@@ -24,8 +24,8 @@
     "fonts/vazirmatn-fd-digits.woff2"
   ],
   "sha256": {
-    "index.html": "d1230ca5c87127e4228ab49aa0f56ac63ec7c29b1189fb33fbc06aab7ecdc1d3",
-    "sw.js": "618c1de18c26592d2193857256631fdaf278ea8661857a8120e6ef39bec65e90",
+    "index.html": "284b33691b8be6267061aa4c8bc056f870294a0e1852a9bee366bf5ec1898cef",
+    "sw.js": "fcd2fd5c58c21a948ff73d66f1a0ef66f57470e66be76ce104514ea886d0176c",
     "manifest.json": "be4657fcb248f44a0e8768646cfc5633a32e60f5b15a44b9519ee20a31b4e829",
     "icon-192.png": "3f64317aeee7b9ef82f534529ecea3a70b0f722bcf5d1c702805e5c070617953",
     "icon-512.png": "5ecb36a9a9ed9098b9110eb7a51b336e7ef5883931c942d60791847dafa49eb9",

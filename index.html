@@ -2279,7 +2279,7 @@ window.CMStore = (function(){
             </div>
 
             <div style="text-align:center;color:var(--text-muted);font-size:12px;margin-top:20px;padding:16px;border-top:1px dashed var(--border);">
-                📚 کلاس‌یار - نسخهٔ <span id="appVersionLabel">۴.۶.۲۴</span><br>
+                📚 کلاس‌یار - نسخهٔ <span id="appVersionLabel">۴.۶.۲۵</span><br>
                 🎨 طراح: یوسف معصومی
             </div>
         </div>
@@ -7515,7 +7515,7 @@ function applyDemoReportLocks() {
     }
     function calcStudentScore(stats) {
         var ac = calcAcademic(calcComponents(stats));
-        return ac === null ? 0 : Math.round((ac + calcAdjust(stats)) * 10) / 10;
+        return ac === null ? 0 : Math.max(0, Math.min(100, Math.round((ac + calcAdjust(stats)) * 10) / 10));   // [scoring-v2] سقف ۱۰۰
     }
     // رتبهٔ برابر برای امتیاز برابر و رتبه‌های پیوسته (۱، ۱، ۲، ۲، ۲، ۳ ...)؛ بین مساوی‌ها ترتیب الفبایی لیست حفظ می‌شود
     function rankStudents(cls) {
@@ -7525,7 +7525,7 @@ function applyDemoReportLocks() {
             var adj = ac === null ? 0 : calcAdjust(stats);   // [scoring-v2]
             return { student: s, stats: stats, comp: comp, noData: ac === null,
                      academic: ac === null ? 0 : Math.round(ac * 10) / 10, adjust: adj,
-                     score: ac === null ? 0 : Math.round((ac + adj) * 10) / 10 };
+                     score: ac === null ? 0 : Math.max(0, Math.min(100, Math.round((ac + adj) * 10) / 10)) };   // [scoring-v2] سقف ۱۰۰
         });
         ranked.sort(function(x, y) { return y.score - x.score; });
         ranked.forEach(function(r, i) { r.rank = i === 0 ? 1 : (ranked[i - 1].score === r.score ? ranked[i - 1].rank : ranked[i - 1].rank + 1); });
@@ -7870,7 +7870,7 @@ function applyDemoReportLocks() {
         var html = '<div class="report-section">';
         html += '<div class="report-section-title">🏆 رتبه‌بندی کلاس بر اساس امتیاز کلی</div>';
         html += '<p style="font-size:12px;color:var(--text-muted);margin-bottom:10px;">';
-        html += 'امتیاز کلی = امتیاز درسی (نمرات ۷۰٪ + تکالیف ۳۰٪) + تعدیل: هر غیبت غیرموجه ۰٫۵− ، هر رفتار منفی ۰٫۵− ، هر رفتار مثبت ۰٫۵+ (تأخیر و غیبت موجه اثری ندارند؛ سقف ۱۰۰ ندارد)';
+        html += 'امتیاز کلی = امتیاز درسی (نمرات ۷۰٪ + تکالیف ۳۰٪) + تعدیل: هر غیبت غیرموجه ۰٫۵− ، هر رفتار منفی ۰٫۵− ، هر رفتار مثبت ۰٫۵+ (تأخیر و غیبت موجه اثری ندارند؛ حداکثر امتیاز ۱۰۰)';
         html += '</p>';
         html += '<table class="report-mini-table rank-table"><thead><tr>';
         html += '<th style="width:60px;">رتبه</th>';
@@ -9173,7 +9173,7 @@ function applyDemoReportLocks() {
     /* ═══════════════════════════════════════════════════
        🔄 به‌روزرسانی از GitHub
        ═══════════════════════════════════════════════════ */
-    var APP_VERSION = '4.6.24';
+    var APP_VERSION = '4.6.25';
     var realLS = window.CMStore;   // [fix-11] UPD_KEY حذف شد (بدون استفاده)
     var pendingUpdate = null;
 
