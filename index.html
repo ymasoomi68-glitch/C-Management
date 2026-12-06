@@ -1827,6 +1827,7 @@ window.CMStore = (function(){
                 <button class="btn btn-danger btn-sm" id="btnAllReset">🔄 پاک کردن</button>
                 <!-- [remove-att-save] دکمهٔ «ذخیره» حذف شد؛ حضور و غیاب با هر کلیک خودکار ذخیره می‌شود -->
                 <button class="btn btn-primary btn-sm" id="btnAttReport">📊 گزارش ماهانه</button>
+                <button class="btn btn-primary btn-sm" id="btnAttDaily">📋 گزارش روزانه</button>   <!-- [att-daily] -->
             </div>
 
             <div id="attendanceContainer">
@@ -2279,7 +2280,7 @@ window.CMStore = (function(){
             </div>
 
             <div style="text-align:center;color:var(--text-muted);font-size:12px;margin-top:20px;padding:16px;border-top:1px dashed var(--border);">
-                📚 کلاس‌یار - نسخهٔ <span id="appVersionLabel">۴.۶.۲۶</span><br>
+                📚 کلاس‌یار - نسخهٔ <span id="appVersionLabel">۴.۶.۲۷</span><br>
                 🎨 طراح: یوسف معصومی
             </div>
         </div>
@@ -5232,6 +5233,72 @@ function applyDemoReportLocks() {
 
     document.getElementById('btnAttReport').addEventListener('click', function() { showMonthlyReport(); });
 
+    // [att-daily] گزارش روزانهٔ حضور و غیاب: فقط غایب موجه، غایب غیرموجه و تأخیر (برای تاریخ فعلی صفحه)؛ چاپ و دانلود عکس از پیش‌نمایش چاپ
+    var ATT_LIST_TITLES = { present: 'حاضر', absent_j: 'غایب موجه', absent_u: 'غایب غیرموجه', late: 'تأخیر' };
+    function attNamesByStatus(cls, date, status) {
+        return (cls.students || []).filter(function(s) { return getStatus(cls, date, s.id) === status; })
+            .map(function(s) { return ((s.family || '') + ' ' + (s.name || '')).trim(); });
+    }
+    // [att-names] با کلیک روی هر کارت آماری، اسامی همان وضعیت نمایش داده می‌شود
+    function showAttNames(status) {
+        var cls = attCurrentClass >= 0 ? appData.classes[attCurrentClass] : null;
+        if (!cls || !attCurrentDate) return;
+        var names = attNamesByStatus(cls, attCurrentDate, status);
+        var modal = document.createElement('div');
+        modal.className = 'modal-overlay open';
+        modal.innerHTML = '<div class="modal" style="max-width:420px;">' +
+            '<h2 class="modal-title">' + ATT_LIST_TITLES[status] + ' (' + toPersianNum(names.length) + ' نفر)</h2>' +
+            '<div style="font-size:12px;color:var(--text-muted);margin-bottom:8px;">کلاس ' + escapeHtml(cls.className) + ' - ' + escapeHtml(fmtFullDate(attCurrentDate)) + '</div>' +
+            (names.length ? '<ol style="margin:0;padding:0 22px 0 0;line-height:2;max-height:55vh;overflow:auto;">' + names.map(function(n) { return '<li>' + escapeHtml(n) + '</li>'; }).join('') + '</ol>'
+                          : '<div class="report-empty">موردی ثبت نشده است</div>') +
+            '<div class="modal-actions"><button class="btn btn-outline" data-close="1">بستن</button></div></div>';
+        document.body.appendChild(modal);
+        modal.addEventListener('click', function(e) {
+            if (e.target === modal || (e.target.getAttribute && e.target.getAttribute('data-close'))) modal.parentNode && modal.parentNode.removeChild(modal);
+        });
+    }
+    [['attPresent', 'present'], ['attAbsentJ', 'absent_j'], ['attAbsentU', 'absent_u'], ['attLate', 'late']].forEach(function(p) {
+        var el = document.getElementById(p[0]), card = el && el.closest('.dash-card');
+        if (!card) return;
+        card.style.cursor = 'pointer';
+        card.setAttribute('title', 'نمایش اسامی');
+        card.addEventListener('click', function() { showAttNames(p[1]); });
+    });
+
+    function showDailyAttReport() {
+        var cls = appData.classes[attCurrentClass];
+        if (!cls || !attCurrentDate) { alert('❌ ابتدا کلاس و تاریخ را انتخاب کنید.'); return; }
+        var groups = [['absent_j', 'غایب موجه'], ['absent_u', 'غایب غیرموجه'], ['late', 'تأخیر']];
+        var total = 0;
+        var sec = groups.map(function(g) {
+            var names = attNamesByStatus(cls, attCurrentDate, g[0]);
+            total += names.length;
+            return '<div class="sec"><div class="st">' + g[1] + ' (' + toPersianNum(names.length) + ' نفر)</div>' +
+                (names.length ? '<table><thead><tr><th style="width:40px;">#</th><th>نام و نام خانوادگی</th></tr></thead><tbody>' +
+                    names.map(function(n, i) { return '<tr><td>' + toPersianNum(i + 1) + '</td><td class="name">' + escapeHtml(n) + '</td></tr>'; }).join('') + '</tbody></table>'
+                    : '<div class="none">ندارد</div>') + '</div>';
+        }).join('');
+        var wd = '';
+        try { var dd = jalaliStrToDate(attCurrentDate); if (dd) wd = new Intl.DateTimeFormat('fa-IR', { weekday: 'long' }).format(dd) + ' '; } catch(e) {}
+        var html = '<html><head><meta charset="UTF-8"><title>گزارش روزانه حضور و غیاب</title><style>';
+        html += '@page { size: A4 portrait; margin: 0.7cm 0.8cm 0.3cm 0.8cm; }';
+        html += 'body { font-family: "Vazirmatn", "B Nazanin", "Tahoma", sans-serif; direction: rtl; margin: 0; }';
+        html += '.h { text-align: center; font-weight: bold; font-size: 15pt; padding: 4px 0 8px 0; border-bottom: 1.5px solid #000; margin-bottom: 8px; }';
+        html += '.sub { text-align: center; font-size: 11pt; margin-bottom: 10px; }';
+        html += '.sec { margin-bottom: 12px; break-inside: avoid; } .st { font-weight: bold; font-size: 12pt; margin-bottom: 4px; }';
+        html += 'table { border-collapse: collapse; width: 100%; font-size: 11pt; }';
+        html += 'th, td { border: 1px solid #000; text-align: center; padding: 4px 3px; } th { background: #e8e8e8; }';
+        html += 'td.name { text-align: right; padding-right: 6px; font-weight: 600; } .none { color: #666; font-size: 11pt; padding: 2px 6px; }';
+        html += '</style></head><body>';
+        html += '<div class="h">گزارش روزانه حضور و غیاب - کلاس ' + escapeHtml(cls.className) + '</div>';
+        html += yearLine();
+        html += '<div class="sub">' + escapeHtml(wd + fmtFullDate(attCurrentDate)) + '</div>';
+        html += sec;
+        html += '</body></html>';
+        openPrintWindow(html, { imageName: 'گزارش روزانه حضور و غیاب ' + cls.className + ' ' + attCurrentDate.replace(/\//g, '-') });
+    }
+    document.getElementById('btnAttDaily').addEventListener('click', showDailyAttReport);
+
     function printAttMonthly(cls, rFrom, rTo, days, stats) {
         var students = cls.students || [], n = students.length;
         var fs = n > 45 ? 8 : n > 35 ? 9 : n > 28 ? 10 : n > 20 ? 11 : 12, pad = n > 45 ? 1.5 : n > 35 ? 2.5 : n > 28 ? 3.5 : 5;
@@ -5249,10 +5316,10 @@ function applyDemoReportLocks() {
         html += yearLine();
         html += '<div class="sub">' + rangeText(rFrom, rTo) + ' &nbsp; | &nbsp; تعداد روزهای ثبت‌شده: ' + toPersianNum(days.length) + '</div>';
         html += '<div class="days">روزها: ' + days.map(function(d) { return fmtDayMonth(d); }).join('، ') + '</div>';
-        html += '<table><thead><tr><th style="width:30px;">#</th><th style="width:90px;">کد ملی</th><th>نام و نام خانوادگی</th><th>حاضر</th><th>غایب موجه</th><th>غایب غیرموجه</th><th>تأخیر</th></tr></thead><tbody>';
+        html += '<table><thead><tr><th style="width:30px;">#</th><th>نام و نام خانوادگی</th><th>حاضر</th><th>غایب موجه</th><th>غایب غیرموجه</th><th>تأخیر</th></tr></thead><tbody>';
         students.forEach(function(s, i) {
             var st = stats[s.id] || newAttStats();
-            html += '<tr><td>' + toPersianNum(i + 1) + '</td><td>' + escapeHtml(s.codemelli || '') + '</td><td class="name">' + escapeHtml((s.family || '') + ' ' + (s.name || '')) + '</td>' +
+            html += '<tr><td>' + toPersianNum(i + 1) + '</td><td class="name">' + escapeHtml((s.family || '') + ' ' + (s.name || '')) + '</td>' +
                 '<td>' + toPersianNum(st.present) + '</td><td>' + toPersianNum(st.absentJ) + '</td><td>' + toPersianNum(st.absentU) + '</td><td>' + toPersianNum(st.late) + '</td></tr>';
         });
         html += '</tbody></table></body></html>';
@@ -5916,13 +5983,13 @@ function applyDemoReportLocks() {
         html += yearLine();
         html += '<div class="sub">درس: ' + escapeHtml(subject) + ' &nbsp; | &nbsp; تاریخ: ' + escapeHtml(describeJalaliDate(date)) + ' &nbsp; | &nbsp; تعداد: ' + students.length + '</div>';
         if (gradeNotes[key]) html += '<div class="sub" style="font-weight:bold;">' + escapeHtml(gradeNotes[key]) + '</div>';
-        html += '<table><colgroup><col style="width:8%;"><col style="width:20%;"><col style="width:52%;"><col style="width:20%;"></colgroup>';
-        html += '<thead><tr><th>ردیف</th><th>کد ملی</th><th>نام و نام خانوادگی</th><th>ارزیابی</th></tr></thead><tbody>';
+        html += '<table><colgroup><col style="width:8%;"><col style="width:62%;"><col style="width:30%;"></colgroup>';
+        html += '<thead><tr><th>ردیف</th><th>نام و نام خانوادگی</th><th>ارزیابی</th></tr></thead><tbody>';
         students.forEach(function(s, i) {
             var lvl = data[s.id];
             var lvlNum = (lvl !== undefined && lvl !== null) ? parseInt(lvl) : 0;
             var label = lvlNum > 0 ? DESC_LEVELS[lvlNum].label : '—';
-            html += '<tr><td>' + (i + 1) + '</td><td>' + escapeHtml(s.codemelli || '') + '</td><td class="name">' + escapeHtml((s.family || '') + ' ' + (s.name || '')) + '</td>';
+            html += '<tr><td>' + (i + 1) + '</td><td class="name">' + escapeHtml((s.family || '') + ' ' + (s.name || '')) + '</td>';
             html += '<td class="lv' + lvlNum + '">' + label + '</td></tr>';
         });
         html += '</tbody></table></body></html>';
@@ -6058,8 +6125,7 @@ function applyDemoReportLocks() {
         html += '<div class="sub">درس: ' + escapeHtml(subject) + ' &nbsp; | &nbsp; گزارش ' + rangeText(fromMonth, toMonth) + ' &nbsp; | &nbsp; تعداد جلسات: ' + dates.length + '</div>';
         html += '<table><thead><tr>';
         html += '<th style="width:30px;">#</th>';
-        html += '<th style="width:90px;">کد ملی</th>';
-        html += '<th style="width:150px;">نام و نام خانوادگی</th>';
+        html += '<th style="width:150px;">نام و نام خانوادگی</th>';   // [no-natid]
         dates.forEach(function(d) {
             var nt = gradeNotes[getGradeKey(cls.className, subject, d)];
             html += '<th style="min-width:62px;">' + fmtDayMonth(d) + (nt ? '<div style="font-weight:normal;font-size:' + Math.max(7, fontSize - 2) + 'pt;">' + escapeHtml(nt) + '</div>' : '') + '</th>';
@@ -6069,8 +6135,7 @@ function applyDemoReportLocks() {
         students.forEach(function(s, i) {
             html += '<tr>';
             html += '<td>' + (i + 1) + '</td>';
-            html += '<td>' + escapeHtml(s.codemelli || '') + '</td>';
-            html += '<td class="name">' + escapeHtml((s.family || '') + ' ' + (s.name || '')) + '</td>';
+            html += '<td class="name">' + escapeHtml((s.family || '') + ' ' + (s.name || '')) + '</td>';   // [no-natid]
 
             dates.forEach(function(d) {
                 var lvl = dateMap[d][s.id];
@@ -6593,16 +6658,15 @@ function applyDemoReportLocks() {
         html += 'گزارش ' + rangeText(behaviorFilterFrom, behaviorFilterTo) + ' &nbsp; ';
         html += '| تعداد ثبت: ' + records.length;
         html += '</div>';
-        html += '<table><colgroup><col style="width:6%;"><col style="width:16%;"><col style="width:42%;"><col style="width:12%;"><col style="width:12%;"><col style="width:12%;"></colgroup>';
+        html += '<table><colgroup><col style="width:6%;"><col style="width:58%;"><col style="width:12%;"><col style="width:12%;"><col style="width:12%;"></colgroup>';
         html += '<thead><tr>';
-        html += '<th>#</th><th>کد ملی</th><th>نام و نام خانوادگی</th>';
+        html += '<th>#</th><th>نام و نام خانوادگی</th>';   // [no-natid]
         html += '<th>رفتار مثبت</th><th>رفتار منفی</th><th>کل ثبت‌ها</th>';
         html += '</tr></thead><tbody>';
         students.forEach(function(s, i) {
             var stt = stats[s.id];
             html += '<tr>';
             html += '<td>' + (i + 1) + '</td>';
-            html += '<td>' + escapeHtml(s.codemelli || '') + '</td>';
             html += '<td class="name">' + escapeHtml((s.family || '') + ' ' + (s.name || '')) + '</td>';
             html += '<td class="pos">' + stt.positive + '</td>';
             html += '<td class="neg">' + stt.negative + '</td>';
@@ -7206,16 +7270,15 @@ function applyDemoReportLocks() {
         if (hw.subject) html += ' &nbsp; | &nbsp; درس: ' + escapeHtml(hw.subject);
         html += ' &nbsp; | &nbsp; تاریخ تحویل: ' + escapeHtml(hw.dueDate);
         html += '</div>';
-        html += '<table><colgroup><col style="width:6%;"><col style="width:14%;"><col style="width:50%;"><col style="width:30%;"></colgroup>';
-        html += '<thead><tr><th>#</th><th>کد ملی</th><th>نام و نام خانوادگی</th><th>وضعیت</th></tr></thead><tbody>';
+        html += '<table><colgroup><col style="width:6%;"><col style="width:64%;"><col style="width:30%;"></colgroup>';
+        html += '<thead><tr><th>#</th><th>نام و نام خانوادگی</th><th>وضعیت</th></tr></thead><tbody>';
         students.forEach(function(s, i) {
             var stat = statuses[s.id] || '';
             var label = (stat && HW_STATUS[stat]) ? HW_STATUS[stat].label : '—';
             var cls2 = stat || '';
             html += '<tr>';
             html += '<td>' + (i + 1) + '</td>';
-            html += '<td>' + escapeHtml(s.codemelli || '') + '</td>';
-            html += '<td class="name">' + escapeHtml((s.family || '') + ' ' + (s.name || '')) + '</td>';
+            html += '<td class="name">' + escapeHtml((s.family || '') + ' ' + (s.name || '')) + '</td>';   // [no-natid]
             html += '<td class="' + cls2 + '">' + label + '</td>';
             html += '</tr>';
         });
@@ -9174,7 +9237,7 @@ function applyDemoReportLocks() {
     /* ═══════════════════════════════════════════════════
        🔄 به‌روزرسانی از GitHub
        ═══════════════════════════════════════════════════ */
-    var APP_VERSION = '4.6.26';
+    var APP_VERSION = '4.6.27';
     var realLS = window.CMStore;   // [fix-11] UPD_KEY حذف شد (بدون استفاده)
     var pendingUpdate = null;
 

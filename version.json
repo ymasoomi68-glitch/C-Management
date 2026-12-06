@@ -1,8 +1,8 @@
 {
   "app": "cmc-class-manager",
-  "version": "4.6.26",
+  "version": "4.6.27",
   "notes": [
-    "به‌روزرسانی منطق امتیازدهی و مستندات"
+    "حذف کد ملی از گزارش های گروهی ، اضافه کردن گزارش روزانه در حضور وغیاب ، فعال کردن کلیک روی کارت های حضور وغیاب "
   ],
   "files": [
     "index.html",
@@ -24,8 +24,8 @@
     "fonts/vazirmatn-fd-digits.woff2"
   ],
   "sha256": {
-    "index.html": "4ef01419831db1769c89b0e1e0c9e501eb98dceb0fd22ab9ea22b58be0ed1125",
-    "sw.js": "7c50bb6f9293a7fb92d1166cec2d550e1f328abab7478c9658ecd638f8b12fea",
+    "index.html": "ab59091c7e8c18632c15748f409271bfd56d58902ba8cec76935404465f99846",
+    "sw.js": "da7467d5fcef134471d46629a498a9818cde6a936e3a250680a72ddca052f873",
     "manifest.json": "be4657fcb248f44a0e8768646cfc5633a32e60f5b15a44b9519ee20a31b4e829",
     "icon-192.png": "3f64317aeee7b9ef82f534529ecea3a70b0f722bcf5d1c702805e5c070617953",
     "icon-512.png": "5ecb36a9a9ed9098b9110eb7a51b336e7ef5883931c942d60791847dafa49eb9",
