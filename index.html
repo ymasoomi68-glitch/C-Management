@@ -2280,7 +2280,7 @@ window.CMStore = (function(){
             </div>
 
             <div style="text-align:center;color:var(--text-muted);font-size:12px;margin-top:20px;padding:16px;border-top:1px dashed var(--border);">
-                📚 کلاس‌یار - نسخهٔ <span id="appVersionLabel">۴.۶.۲۷</span><br>
+                📚 کلاس‌یار - نسخهٔ <span id="appVersionLabel">۴.۶.۲۸</span><br>
                 🎨 طراح: یوسف معصومی
             </div>
         </div>
@@ -5265,35 +5265,50 @@ function applyDemoReportLocks() {
         card.addEventListener('click', function() { showAttNames(p[1]); });
     });
 
-    function showDailyAttReport() {
+    function showDailyAttReport() {   // [att-daily][att-daily-design]
         var cls = appData.classes[attCurrentClass];
         if (!cls || !attCurrentDate) { alert('❌ ابتدا کلاس و تاریخ را انتخاب کنید.'); return; }
-        var groups = [['absent_j', 'غایب موجه'], ['absent_u', 'غایب غیرموجه'], ['late', 'تأخیر']];
-        var total = 0;
+        var cnt = newAttStats();
+        (cls.students || []).forEach(function(s) { addAttStat(cnt, getStatus(cls, attCurrentDate, s.id)); });
+        var recorded = cnt.present + cnt.late + cnt.absentJ + cnt.absentU;
+        var pct = recorded > 0 ? Math.round((cnt.present + cnt.late) / recorded * 100) : null;
+        var groups = [['absent_j', 'غایب موجه', '📄', 'j'], ['absent_u', 'غایب غیرموجه', '❌', 'u'], ['late', 'تأخیر', '⏰', 't']];
         var sec = groups.map(function(g) {
             var names = attNamesByStatus(cls, attCurrentDate, g[0]);
-            total += names.length;
-            return '<div class="sec"><div class="st">' + g[1] + ' (' + toPersianNum(names.length) + ' نفر)</div>' +
-                (names.length ? '<table><thead><tr><th style="width:40px;">#</th><th>نام و نام خانوادگی</th></tr></thead><tbody>' +
-                    names.map(function(n, i) { return '<tr><td>' + toPersianNum(i + 1) + '</td><td class="name">' + escapeHtml(n) + '</td></tr>'; }).join('') + '</tbody></table>'
-                    : '<div class="none">ندارد</div>') + '</div>';
+            return '<div class="sec ' + g[3] + '"><h3>' + g[2] + ' ' + g[1] + ' (' + toPersianNum(names.length) + ' نفر)</h3>' +
+                (names.length ? '<ol>' + names.map(function(n) { return '<li><b>' + toPersianNum(names.indexOf(n) + 1) + '.</b> ' + escapeHtml(n) + '</li>'; }).join('') + '</ol>'
+                              : '<div class="none">ندارد 🎉</div>') + '</div>';
         }).join('');
         var wd = '';
         try { var dd = jalaliStrToDate(attCurrentDate); if (dd) wd = new Intl.DateTimeFormat('fa-IR', { weekday: 'long' }).format(dd) + ' '; } catch(e) {}
+        function card(cl, ico, n, label) { return '<div class="c ' + cl + '"><div class="i">' + ico + '</div><div class="n">' + toPersianNum(n) + '</div><div class="l">' + label + '</div></div>'; }
+        function seg(n, color) { return n > 0 ? '<i style="width:' + (n / recorded * 100) + '%;background:' + color + ';"></i>' : ''; }
         var html = '<html><head><meta charset="UTF-8"><title>گزارش روزانه حضور و غیاب</title><style>';
-        html += '@page { size: A4 portrait; margin: 0.7cm 0.8cm 0.3cm 0.8cm; }';
-        html += 'body { font-family: "Vazirmatn", "B Nazanin", "Tahoma", sans-serif; direction: rtl; margin: 0; }';
-        html += '.h { text-align: center; font-weight: bold; font-size: 15pt; padding: 4px 0 8px 0; border-bottom: 1.5px solid #000; margin-bottom: 8px; }';
-        html += '.sub { text-align: center; font-size: 11pt; margin-bottom: 10px; }';
-        html += '.sec { margin-bottom: 12px; break-inside: avoid; } .st { font-weight: bold; font-size: 12pt; margin-bottom: 4px; }';
-        html += 'table { border-collapse: collapse; width: 100%; font-size: 11pt; }';
-        html += 'th, td { border: 1px solid #000; text-align: center; padding: 4px 3px; } th { background: #e8e8e8; }';
-        html += 'td.name { text-align: right; padding-right: 6px; font-weight: 600; } .none { color: #666; font-size: 11pt; padding: 2px 6px; }';
+        html += '@page { size: A4 portrait; margin: 0.5cm; }';
+        html += '* { -webkit-print-color-adjust: exact; print-color-adjust: exact; }';
+        html += 'body { font-family: "Vazirmatn", "B Nazanin", "Tahoma", sans-serif; direction: rtl; margin: 0; color: #1e293b; }';
+        html += '.hd { background: linear-gradient(135deg,#0f766e,#0891b2); color: #fff; padding: 20px 26px; border-radius: 0 0 22px 22px; }';
+        html += '.hd h1 { margin: 0; font-size: 27px; } .hd .s { margin-top: 7px; font-size: 16px; }';
+        html += '.cards { display: flex; gap: 12px; margin: 16px 14px 0; }';
+        html += '.c { flex: 1; border-radius: 14px; padding: 12px 6px; text-align: center; border: 1.5px solid; }';
+        html += '.c .i { font-size: 24px; } .c .n { font-size: 36px; font-weight: bold; line-height: 1.2; } .c .l { font-size: 15px; font-weight: 600; }';
+        html += '.p { background: #ecfdf5; border-color: #a7f3d0; color: #047857; } .j { background: #eff6ff; border-color: #bfdbfe; color: #1d4ed8; }';
+        html += '.u { background: #fef2f2; border-color: #fecaca; color: #b91c1c; } .t { background: #fffbeb; border-color: #fde68a; color: #b45309; }';
+        html += '.bar { margin: 14px 14px 0; display: flex; align-items: center; gap: 12px; font-size: 15px; font-weight: 600; }';
+        html += '.track { flex: 1; height: 16px; border-radius: 9px; overflow: hidden; display: flex; background: #e2e8f0; } .track i { display: block; }';
+        html += '.pct { font-weight: bold; color: #0f766e; font-size: 20px; white-space: nowrap; }';
+        html += '.sec { margin: 14px 14px 0; border-radius: 14px; border: 1.5px solid; border-right-width: 8px; padding: 10px 18px 12px; break-inside: avoid; }';
+        html += '.sec h3 { margin: 0 0 6px; font-size: 21px; }';
+        html += '.sec ol { margin: 0; padding: 0; columns: 2; column-gap: 24px; list-style: none; }';
+        html += '.sec li { padding: 6px 0; border-bottom: 1px dashed rgba(0,0,0,.2); font-size: 19px; font-weight: 700; break-inside: avoid; }';
+        html += '.sec li b { font-weight: 400; opacity: .65; } .none { font-size: 17px; color: #64748b; padding: 2px 0; }';
+        html += '.ft { text-align: center; font-size: 12px; color: #94a3b8; margin: 18px 0 8px; }';
         html += '</style></head><body>';
-        html += '<div class="h">گزارش روزانه حضور و غیاب - کلاس ' + escapeHtml(cls.className) + '</div>';
-        html += yearLine();
-        html += '<div class="sub">' + escapeHtml(wd + fmtFullDate(attCurrentDate)) + '</div>';
+        html += '<div class="hd"><h1>📋 گزارش روزانه حضور و غیاب</h1><div class="s">کلاس ' + escapeHtml(cls.className) + ' &nbsp;•&nbsp; ' + escapeHtml(wd + fmtFullDate(attCurrentDate)) + ' &nbsp;•&nbsp; سال تحصیلی ' + yearLabel(yearsState.current) + '</div></div>';
+        html += '<div class="cards">' + card('p', '✅', cnt.present, 'حاضر') + card('j', '📄', cnt.absentJ, 'غایب موجه') + card('u', '❌', cnt.absentU, 'غایب غیرموجه') + card('t', '⏰', cnt.late, 'تأخیر') + '</div>';
+        if (pct !== null) html += '<div class="bar"><span>درصد حضور کلاس</span><div class="track">' + seg(cnt.present, '#10b981') + seg(cnt.late, '#f59e0b') + seg(cnt.absentJ, '#3b82f6') + seg(cnt.absentU, '#ef4444') + '</div><span class="pct">' + toPersianNum(pct) + '٪</span></div>';
         html += sec;
+        html += '<div class="ft">تهیه‌شده با کلاس‌یار</div>';
         html += '</body></html>';
         openPrintWindow(html, { imageName: 'گزارش روزانه حضور و غیاب ' + cls.className + ' ' + attCurrentDate.replace(/\//g, '-') });
     }
@@ -9237,7 +9252,7 @@ function applyDemoReportLocks() {
     /* ═══════════════════════════════════════════════════
        🔄 به‌روزرسانی از GitHub
        ═══════════════════════════════════════════════════ */
-    var APP_VERSION = '4.6.27';
+    var APP_VERSION = '4.6.28';
     var realLS = window.CMStore;   // [fix-11] UPD_KEY حذف شد (بدون استفاده)
     var pendingUpdate = null;
 

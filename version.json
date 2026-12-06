@@ -1,8 +1,8 @@
 {
   "app": "cmc-class-manager",
-  "version": "4.6.27",
+  "version": "4.6.28",
   "notes": [
-    "حذف کد ملی از گزارش های گروهی ، اضافه کردن گزارش روزانه در حضور وغیاب ، فعال کردن کلیک روی کارت های حضور وغیاب "
+    "بهبود گزارش روزانه حضور و غیاب "
   ],
   "files": [
     "index.html",
@@ -24,8 +24,8 @@
     "fonts/vazirmatn-fd-digits.woff2"
   ],
   "sha256": {
-    "index.html": "ab59091c7e8c18632c15748f409271bfd56d58902ba8cec76935404465f99846",
-    "sw.js": "da7467d5fcef134471d46629a498a9818cde6a936e3a250680a72ddca052f873",
+    "index.html": "b2106852311081b853585c0b1a8ac7b64891e9b9b3e9ed51927078be8e1737c9",
+    "sw.js": "81ff69c51c6c4f72da0777e2e266055c8dde5f78c7e265a05fa59234fc65c147",
     "manifest.json": "be4657fcb248f44a0e8768646cfc5633a32e60f5b15a44b9519ee20a31b4e829",
     "icon-192.png": "3f64317aeee7b9ef82f534529ecea3a70b0f722bcf5d1c702805e5c070617953",
     "icon-512.png": "5ecb36a9a9ed9098b9110eb7a51b336e7ef5883931c942d60791847dafa49eb9",
